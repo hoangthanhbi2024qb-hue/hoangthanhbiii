@@ -1,0 +1,6 @@
+{
+  "name": "Kiểm tra 15 phút - Toán 10: Bài 1. Mệnh đề",
+  "description": "Ứng dụng kiểm tra trắc nghiệm 15 phút môn Toán lớp 10 (Chương I: Mệnh đề và Tập hợp - Bài 1: Mệnh đề) với công thức KaTeX và giải thích chi tiết.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
