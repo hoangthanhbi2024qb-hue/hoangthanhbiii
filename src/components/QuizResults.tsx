@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   Check,
   CheckCircle2,
@@ -37,7 +38,7 @@ export const QuizResults: React.FC<QuizResultsProps> = ({
   onCreateNewQuiz,
   onChangeStudent,
 }) => {
-  const { questions, answers, elapsedSeconds, autoSubmitted } = submission;
+  const { questions, answers, elapsedSeconds, autoSubmitted, tabLeaveCount } = submission;
 
   const correctCount = questions.reduce((acc, q) => {
     const selected = answers[q.id];
@@ -100,7 +101,7 @@ export const QuizResults: React.FC<QuizResultsProps> = ({
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
               <p className="text-xs font-medium text-slate-500">Số câu trả lời đúng</p>
               <p className="font-mono-tabular mt-1 text-xl font-semibold text-slate-900">
@@ -123,6 +124,44 @@ export const QuizResults: React.FC<QuizResultsProps> = ({
                   : score >= 4
                   ? 'Trung bình'
                   : 'Cần ôn tập thêm'}
+              </p>
+            </div>
+            <div
+              className={`rounded-lg border p-4 ${
+                tabLeaveCount === 0
+                  ? 'border-emerald-200 bg-emerald-50/60'
+                  : 'border-amber-200 bg-amber-50/70'
+              }`}
+            >
+              <p className="text-xs font-medium text-slate-600">Số lần rời tab/cửa sổ</p>
+              <div className="mt-1 flex items-center gap-2">
+                {tabLeaveCount === 0 ? (
+                  <CheckCircle2
+                    className="h-5 w-5 shrink-0 text-emerald-700"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertTriangle
+                    className="h-5 w-5 shrink-0 text-amber-700"
+                    aria-hidden="true"
+                  />
+                )}
+                <span
+                  className={`font-mono-tabular text-xl font-semibold ${
+                    tabLeaveCount === 0 ? 'text-emerald-800' : 'text-amber-800'
+                  }`}
+                >
+                  {tabLeaveCount} lần
+                </span>
+              </div>
+              <p
+                className={`mt-1 text-xs ${
+                  tabLeaveCount === 0 ? 'text-emerald-700' : 'text-amber-800'
+                }`}
+              >
+                {tabLeaveCount === 0
+                  ? 'Không rời màn hình khi làm bài'
+                  : 'Cần tập trung, hạn chế chuyển tab khi kiểm tra'}
               </p>
             </div>
           </div>

@@ -31,12 +31,18 @@ export default function App() {
   }, []);
 
   const handleSubmitQuiz = useCallback(
-    (answers: Record<number, number>, elapsedSeconds: number, autoSubmitted: boolean) => {
+    (
+      answers: Record<number, number>,
+      elapsedSeconds: number,
+      autoSubmitted: boolean,
+      tabLeaveCount: number
+    ) => {
       setSubmission({
         questions,
         answers,
         elapsedSeconds,
         autoSubmitted,
+        tabLeaveCount,
       });
       setPhase('submitted');
       window.scrollTo({ top: 0, behavior: 'smooth' });

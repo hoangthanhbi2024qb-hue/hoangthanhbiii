@@ -18,7 +18,8 @@ interface QuizActiveProps {
   onSubmitQuiz: (
     answers: Record<number, number>,
     elapsedSeconds: number,
-    autoSubmitted: boolean
+    autoSubmitted: boolean,
+    tabLeaveCount: number
   ) => void;
   onGenerateNewQuiz: () => void;
 }
@@ -42,15 +43,27 @@ export const QuizActive: React.FC<QuizActiveProps> = ({
   const [remainingSeconds, setRemainingSeconds] = useState(QUIZ_DURATION_SECONDS);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [showNewQuizModal, setShowNewQuizModal] = useState(false);
+  const [tabLeaveCount, setTabLeaveCount] = useState(0);
+  const [showTabWarningModal, setShowTabWarningModal] = useState(false);
   const hasSubmittedRef = React.useRef(false);
+  const tabLeaveCountRef = React.useRef(0);
+  const lastLeaveTimestampRef = React.useRef(0);
+  const isAwayRef = React.useRef(false);
+  const hasPendingWarningRef = React.useRef(false);
 
   useEffect(() => {
     hasSubmittedRef.current = false;
+    tabLeaveCountRef.current = 0;
+    lastLeaveTimestampRef.current = 0;
+    isAwayRef.current = false;
+    hasPendingWarningRef.current = false;
     setCurrentIndex(0);
     setAnswers({});
     setRemainingSeconds(QUIZ_DURATION_SECONDS);
     setShowSubmitModal(false);
     setShowNewQuizModal(false);
+    setTabLeaveCount(0);
+    setShowTabWarningModal(false);
   }, [attemptKey]);
 
   useEffect(() => {
@@ -68,9 +81,67 @@ export const QuizActive: React.FC<QuizActiveProps> = ({
   }, [attemptKey]);
 
   useEffect(() => {
+    const recordLeave = () => {
+      if (hasSubmittedRef.current) return;
+      if (isAwayRef.current) return;
+
+      const now = Date.now();
+      isAwayRef.current = true;
+
+      if (now - lastLeaveTimestampRef.current < 1000) {
+        return;
+      }
+
+      lastLeaveTimestampRef.current = now;
+      hasPendingWarningRef.current = true;
+      setTabLeaveCount((prev) => {
+        const next = prev + 1;
+        tabLeaveCountRef.current = next;
+        return next;
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (hasSubmittedRef.current) return;
+      if (document.hidden) {
+        recordLeave();
+      } else {
+        isAwayRef.current = false;
+        if (hasPendingWarningRef.current) {
+          hasPendingWarningRef.current = false;
+          setShowTabWarningModal(true);
+        }
+      }
+    };
+
+    const handleWindowBlur = () => {
+      recordLeave();
+    };
+
+    const handleWindowFocus = () => {
+      if (hasSubmittedRef.current || document.hidden) return;
+      isAwayRef.current = false;
+      if (hasPendingWarningRef.current) {
+        hasPendingWarningRef.current = false;
+        setShowTabWarningModal(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
+    };
+  }, [attemptKey]);
+
+  useEffect(() => {
     if (remainingSeconds === 0 && !hasSubmittedRef.current) {
       hasSubmittedRef.current = true;
-      onSubmitQuiz(answers, QUIZ_DURATION_SECONDS, true);
+      onSubmitQuiz(answers, QUIZ_DURATION_SECONDS, true, tabLeaveCountRef.current);
     }
   }, [remainingSeconds, answers, onSubmitQuiz]);
 
@@ -94,7 +165,7 @@ export const QuizActive: React.FC<QuizActiveProps> = ({
     hasSubmittedRef.current = true;
     setShowSubmitModal(false);
     const elapsed = Math.max(1, QUIZ_DURATION_SECONDS - remainingSeconds);
-    onSubmitQuiz(answers, elapsed, false);
+    onSubmitQuiz(answers, elapsed, false, tabLeaveCountRef.current);
   };
 
   const handleRequestNewQuiz = () => {
@@ -284,6 +355,16 @@ export const QuizActive: React.FC<QuizActiveProps> = ({
               </div>
             </div>
 
+            {tabLeaveCount > 0 && (
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span>Số lần rời trang</span>
+                </span>
+                <span className="font-mono-tabular font-semibold">{tabLeaveCount} lần</span>
+              </div>
+            )}
+
             <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4">
               <button
                 type="button"
@@ -391,6 +472,56 @@ export const QuizActive: React.FC<QuizActiveProps> = ({
                 className="min-h-[44px] rounded-lg bg-sky-700 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 whitespace-nowrap cursor-pointer"
               >
                 Tạo đề mới
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showTabWarningModal && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="tab-warning-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-xl border border-amber-300 bg-white p-6 shadow-lg">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h2
+                  id="tab-warning-modal-title"
+                  className="font-display text-lg font-bold text-slate-900"
+                >
+                  Cảnh báo rời khỏi màn hình làm bài
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  Vui lòng không chuyển sang tab hoặc cửa sổ khác khi đang làm bài kiểm tra. Hành
+                  động rời trang đã được hệ thống ghi nhận.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
+              <span className="font-medium">Tổng số lần rời tab/cửa sổ:</span>
+              <span className="font-mono-tabular text-base font-bold text-amber-800">
+                {tabLeaveCount} lần
+              </span>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-slate-500">
+              Toàn bộ đáp án bạn đã chọn và thời gian làm bài vẫn được giữ nguyên.
+            </p>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowTabWarningModal(false)}
+                className="min-h-[44px] w-full rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 whitespace-nowrap sm:w-auto cursor-pointer"
+              >
+                Tôi đã hiểu, tiếp tục làm bài
               </button>
             </div>
           </div>

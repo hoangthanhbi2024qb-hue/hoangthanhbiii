@@ -40,4 +40,5 @@ export interface QuizSubmission {
   answers: Record<number, number>;
   elapsedSeconds: number;
   autoSubmitted: boolean;
+  tabLeaveCount: number;
 }
